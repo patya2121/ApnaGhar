@@ -1,0 +1,158 @@
+package com.example.apnaghar;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.util.Log;
+import android.util.Patterns;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.SignInButton;
+import com.google.android.gms.common.api.ApiException;
+import com.google.firebase.FirebaseNetworkException;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
+
+public class LoginActivity extends AppCompatActivity {
+
+    private static final String TAG = "ApnaGharLogin";
+
+    private EditText editTextEmail;
+    private EditText editTextPassword;
+    private Button buttonLogin;
+    private Button buttonPhoneLogin;
+    private TextView textViewRegister;
+    private SignInButton googleSignInButton;
+    private FirebaseAuth auth;
+    private GoogleSignInClient googleSignInClient;
+
+    private final ActivityResultLauncher<Intent> googleSignInLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null) {
+                    setGoogleSignInEnabled(true);
+                    return;
+                }
+                try {
+                    GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(result.getData())
+                            .getResult(ApiException.class);
+                    if (account.getIdToken() == null) {
+                        setGoogleSignInEnabled(true);
+                        Toast.makeText(this, "Google sign-in could not start. Please try again.", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    signInWithGoogleToken(account.getIdToken());
+                } catch (ApiException exception) {
+                    Log.w(TAG, "Google sign-in failed", exception);
+                    setGoogleSignInEnabled(true);
+                    Toast.makeText(this, "Google sign-in failed. Please try again.", Toast.LENGTH_LONG).show();
+                }
+            });
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_login);
+
+        auth = FirebaseAuth.getInstance();
+        editTextEmail = findViewById(R.id.editTextEmail);
+        editTextPassword = findViewById(R.id.editTextPassword);
+        buttonLogin = findViewById(R.id.buttonLogin);
+        buttonPhoneLogin = findViewById(R.id.buttonPhoneLogin);
+        textViewRegister = findViewById(R.id.textViewRegister);
+        googleSignInButton = findViewById(R.id.googleSignInButton);
+
+        GoogleSignInOptions options = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build();
+        googleSignInClient = GoogleSignIn.getClient(this, options);
+
+        FirebaseUser currentUser = auth.getCurrentUser();
+        if (currentUser != null) {
+            openMain();
+            return;
+        }
+
+        buttonLogin.setOnClickListener(v -> loginWithEmail());
+        buttonPhoneLogin.setOnClickListener(v ->
+                startActivity(new Intent(this, PhoneLoginActivity.class)));
+        googleSignInButton.setOnClickListener(v -> {
+            setGoogleSignInEnabled(false);
+            googleSignInLauncher.launch(googleSignInClient.getSignInIntent());
+        });
+        textViewRegister.setOnClickListener(v ->
+                startActivity(new Intent(this, RegisterActivity.class)));
+    }
+
+    private void loginWithEmail() {
+        String email = editTextEmail.getText().toString().trim();
+        String password = editTextPassword.getText().toString();
+        if (TextUtils.isEmpty(email) || !Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            editTextEmail.setError("Enter a valid email address");
+            editTextEmail.requestFocus();
+            return;
+        }
+        if (TextUtils.isEmpty(password)) {
+            editTextPassword.setError("Enter your password");
+            editTextPassword.requestFocus();
+            return;
+        }
+
+        setEmailLoginEnabled(false);
+        auth.signInWithEmailAndPassword(email, password).addOnCompleteListener(this, task -> {
+            if (task.isSuccessful()) {
+                openMain();
+            } else {
+                setEmailLoginEnabled(true);
+                Toast.makeText(this, authErrorMessage(task.getException()), Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void signInWithGoogleToken(String idToken) {
+        AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
+        auth.signInWithCredential(credential).addOnCompleteListener(this, task -> {
+            if (task.isSuccessful()) {
+                openMain();
+            } else {
+                setGoogleSignInEnabled(true);
+                Toast.makeText(this, authErrorMessage(task.getException()), Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private String authErrorMessage(Exception exception) {
+        if (exception instanceof FirebaseNetworkException) {
+            return "No internet connection. Check your connection and try again.";
+        }
+        return "We couldn't sign you in. Check your details and try again.";
+    }
+
+    private void setEmailLoginEnabled(boolean enabled) {
+        buttonLogin.setEnabled(enabled);
+        buttonLogin.setText(enabled ? "Sign in" : "Signing in…");
+        buttonPhoneLogin.setEnabled(enabled);
+    }
+
+    private void setGoogleSignInEnabled(boolean enabled) {
+        if (googleSignInButton != null) googleSignInButton.setEnabled(enabled);
+    }
+
+    private void openMain() {
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
+    }
+}

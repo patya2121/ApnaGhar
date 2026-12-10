@@ -1,0 +1,11 @@
+<!--<resources>-->
+<!--    <string name="app_name">ApnaGhar</string>-->
+<!--    &lt;!&ndash; TODO: Remove or change this placeholder text &ndash;&gt;-->
+<!--    <string name="default_web_client_id">475698120772-ecujvhoiusvojmverrgtvul5jl24f5r5.apps.googleusercontent.com</string>-->
+<!--</resources>-->
+
+
+<resources>
+    <string name="app_name">ApnaGhar</string>
+    <string name="default_web_client_id">475698120772-ecujvhoiusvojmverrgtvul5jl24f5r5.apps.googleusercontent.com</string>
+</resources>

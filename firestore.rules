@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // This claim is issued by Firebase Authentication after phone
+    // verification; a client-written Firestore field is not trusted here.
+    function hasVerifiedPhone() {
+      return request.auth != null
+          && 'phone_number' in request.auth.token
+          && request.auth.token.phone_number is string;
+    }
+
+    // Admin access must come from a trusted Firebase custom claim, never a
+    // user-editable Firestore profile field.
+    function isAdmin() {
+      return request.auth != null
+          && 'admin' in request.auth.token
+          && request.auth.token.admin == true;
+    }
+
+    match /properties/{propertyId} {
+      // Anyone can browse listings; owners control changes to their own listing.
+      allow read: if true;
+      allow create: if hasVerifiedPhone()
+                    && request.resource.data.ownerId == request.auth.uid;
+      allow update: if hasVerifiedPhone()
+                    && (resource.data.ownerId == request.auth.uid || isAdmin())
+                    && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if hasVerifiedPhone()
+                    && (resource.data.ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow read, create, update: if signedInAs(userId);
+      allow delete: if false;
+
+      match /favorites/{favoriteId} {
+        allow read, create, update, delete: if signedInAs(userId);
+      }
+
+      match /messages/{messageId} {
+        allow read: if signedInAs(userId)
+                    || (request.auth != null
+                        && (resource.data.senderId == request.auth.uid
+                            || resource.data.receiverId == request.auth.uid));
+        allow create: if request.auth != null
+                      && request.resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Keep public profile documents separate from private /users/{uid} data.
+    match /user_profiles/{userId} {
+      allow read: if true;
+      allow create, update: if signedInAs(userId);
+      allow delete: if false;
+    }
+
+    match /favorites/{favoriteId} {
+      allow read, delete: if request.auth != null
+                          && resource.data.userId == request.auth.uid;
+      allow create, update: if request.auth != null
+                            && request.resource.data.userId == request.auth.uid;
+    }
+
+    match /messages/{messageId} {
+      allow read: if request.auth != null
+                  && (resource.data.senderId == request.auth.uid
+                      || resource.data.receiverId == request.auth.uid);
+      allow create: if request.auth != null
+                    && request.resource.data.senderId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

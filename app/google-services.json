@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "659064160561",
+    "project_id": "apnaghar-e1d31",
+    "storage_bucket": "apnaghar-e1d31.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:659064160561:android:6a27d61aaa4504a6b97010",
+        "android_client_info": {
+          "package_name": "com.example.apnaghar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3FH3Ru0ZB3OFr4AfiOWGexRsC9tX5YFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
