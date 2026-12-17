@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
     app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="18dp"
+    app:cardCornerRadius="24dp"
     app:cardElevation="2dp"
     app:cardUseCompatPadding="true">
 
@@ -17,7 +17,7 @@
         <ImageView
             android:id="@+id/myPropertyImage"
             android:layout_width="match_parent"
-            android:layout_height="170dp"
+            android:layout_height="220dp"
             android:contentDescription="Property photo"
             android:scaleType="centerCrop"
             android:src="@drawable/ic_image_placeholder" />
@@ -53,7 +53,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonEditMyProperty"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/Widget.ApnaGhar.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_weight="1"
@@ -62,7 +62,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/buttonDeleteMyProperty"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/Widget.ApnaGhar.Button.Outlined"
                     android:layout_width="0dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="10dp"

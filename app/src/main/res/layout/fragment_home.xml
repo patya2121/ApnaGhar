@@ -26,21 +26,22 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Find your place"
+                android:text="Find your dream place"
                 android:textColor="@color/text_primary"
-                android:textSize="26sp"
+                android:textSize="24sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonAddProperty"
+                style="@style/Widget.ApnaGhar.Button.Tonal"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
-                android:minWidth="0dp"
-                android:backgroundTint="@color/brand_soft"
-                android:text="+ Add"
-                android:textColor="@color/brand_primary"
+                android:layout_height="46dp"
+                android:minWidth="100dp"
+                android:text="List home"
                 android:textSize="14sp"
-                app:cornerRadius="12dp" />
+                app:icon="@drawable/ic_add_home_24dp"
+                app:iconTint="@color/brand_primary"
+                app:iconPadding="6dp" />
         </LinearLayout>
 
         <SearchView
@@ -48,7 +49,10 @@
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:layout_marginTop="18dp"
-            android:background="@color/surface"
+            android:background="@drawable/bg_search_field"
+            android:elevation="1dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:iconifiedByDefault="false"
             android:queryHint="Search homes by title" />
 

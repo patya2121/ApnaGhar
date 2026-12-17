@@ -23,6 +23,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -33,6 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public class AddPropertyActivity extends AppCompatActivity {
+
+    private static final String STATE_PENDING_PROPERTY_ID = "pending_property_id";
 
     private EditText titleInput, priceInput, descriptionInput, bedroomsInput, bathroomsInput;
     private EditText areaInput, addressInput, customTypeInput;
@@ -45,6 +48,7 @@ public class AddPropertyActivity extends AppCompatActivity {
     private final List<Uri> propertyPhotos = new ArrayList<>();
     private final Map<String, List<Uri>> roomPhotos = new LinkedHashMap<>();
     private String pendingRoomName;
+    private String pendingPropertyId;
     private boolean publishing;
     private FirebaseFirestore db;
 
@@ -89,7 +93,27 @@ public class AddPropertyActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_add_property);
+        FirebaseUser signedInUser = FirebaseAuth.getInstance().getCurrentUser();
+        if (signedInUser == null || signedInUser.getPhoneNumber() == null
+                || signedInUser.getPhoneNumber().trim().isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Phone verification required")
+                    .setMessage("You can browse properties without verification. Verify your phone from Profile before publishing.")
+                    .setNegativeButton("Go back", (dialog, which) -> finish())
+                    .setPositiveButton("Go to Profile", (dialog, which) -> {
+                        Intent profileIntent = new Intent(this, MainActivity.class);
+                        profileIntent.putExtra(MainActivity.EXTRA_OPEN_PROFILE, true);
+                        startActivity(profileIntent);
+                        finish();
+                    })
+                    .setOnCancelListener(dialog -> finish())
+                    .show();
+            return;
+        }
         db = FirebaseFirestore.getInstance();
+        if (savedInstanceState != null) {
+            pendingPropertyId = savedInstanceState.getString(STATE_PENDING_PROPERTY_ID);
+        }
 
         titleInput = findViewById(R.id.editTextTitle);
         priceInput = findViewById(R.id.editTextPrice);
@@ -216,6 +240,12 @@ public class AddPropertyActivity extends AppCompatActivity {
 
     private void publishProperty() {
         if (publishing) return;
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || user.getPhoneNumber() == null || user.getPhoneNumber().trim().isEmpty()) {
+            Toast.makeText(this, "Verify your phone in Profile before publishing.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         String title = titleInput.getText().toString().trim();
         String rawPrice = priceInput.getText().toString().trim();
         String address = addressInput.getText().toString().trim();
@@ -260,9 +290,13 @@ public class AddPropertyActivity extends AppCompatActivity {
         publishing = true;
         publishButton.setEnabled(false);
         publishButton.setText("Uploading photos…");
-        String propertyId = db.collection("properties").document().getId();
+        if (pendingPropertyId == null) {
+            pendingPropertyId = db.collection("properties").document().getId();
+        }
+        String propertyId = pendingPropertyId;
         final LatLng propertyLocation = selectedLocation;
-        uploadUris(propertyId, "photos", new ArrayList<>(propertyPhotos), 0, new ArrayList<>(), propertyUrls -> {
+        uploadUris(propertyId, "photos", "Property photos", new ArrayList<>(propertyPhotos), 0,
+                new ArrayList<>(), propertyUrls -> {
             uploadRoom(propertyId, new ArrayList<>(roomPhotos.entrySet()), 0, new HashMap<>(), roomUrls -> {
                 Map<String, Object> property = new HashMap<>();
                 property.put("id", propertyId);
@@ -283,12 +317,25 @@ public class AddPropertyActivity extends AppCompatActivity {
                 property.put("imageUrls", propertyUrls);
                 property.put("roomImages", roomUrls);
                 property.put("createdAt", System.currentTimeMillis());
+                publishButton.setText("Saving listing…");
                 db.collection("properties").document(propertyId).set(property)
                         .addOnSuccessListener(unused -> {
-                            Toast.makeText(this, "Home added.", Toast.LENGTH_SHORT).show();
-                            finish();
+                            if (isFinishing() || isDestroyed()) return;
+                            Toast.makeText(this, "Property published.", Toast.LENGTH_SHORT).show();
                         })
-                        .addOnFailureListener(error -> failPublish("Could not save the property. Check Firestore access and try again."));
+                        .addOnFailureListener(error -> {
+                            String detail = error.getLocalizedMessage();
+                            String message = "Could not publish the property";
+                            if (detail != null && !detail.trim().isEmpty()) message += ": " + detail;
+                            Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show();
+                            if (!isFinishing() && !isDestroyed()) failPublish("Publish failed. Review the details and try again.");
+                        });
+                // Firestore persists local writes and syncs them when the network is available.
+                // Return to the app immediately instead of keeping the user on a spinner while
+                // waiting for the server acknowledgement.
+                publishing = false;
+                Toast.makeText(this, "Listing submitted. It will sync with your account now.", Toast.LENGTH_LONG).show();
+                finish();
             });
         });
     }
@@ -301,7 +348,7 @@ public class AddPropertyActivity extends AppCompatActivity {
     private interface UrlsCallback { void onComplete(List<String> urls); }
     private interface RoomsCallback { void onComplete(Map<String, List<String>> urls); }
 
-    private void uploadUris(String propertyId, String folder, List<Uri> uris, int index,
+    private void uploadUris(String propertyId, String folder, String progressLabel, List<Uri> uris, int index,
                             List<String> urls, UrlsCallback callback) {
         if (index >= uris.size()) {
             callback.onComplete(urls);
@@ -314,12 +361,13 @@ public class AddPropertyActivity extends AppCompatActivity {
             failPublish("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in local.properties, then rebuild the app.");
             return;
         }
+        publishButton.setText("Uploading " + progressLabel + " " + (index + 1) + "/" + uris.size() + "…");
         String objectPath = "properties/" + propertyId + "/" + folder + "/"
                 + java.util.UUID.randomUUID().toString() + ".jpg";
         SupabaseStorageUploader.upload(this, uris.get(index), supabaseUrl, publishableKey, bucket, objectPath,
                 imageUrl -> {
             urls.add(imageUrl);
-            uploadUris(propertyId, folder, uris, index + 1, urls, callback);
+            uploadUris(propertyId, folder, progressLabel, uris, index + 1, urls, callback);
         }, error -> failPublish("Photo upload failed: " + error));
     }
 
@@ -331,7 +379,8 @@ public class AddPropertyActivity extends AppCompatActivity {
         }
         Map.Entry<String, List<Uri>> room = rooms.get(index);
         String safeFolder = room.getKey().replaceAll("[^a-zA-Z0-9_-]", "_");
-        uploadUris(propertyId, "rooms/" + safeFolder, room.getValue(), 0, new ArrayList<>(), urls -> {
+        uploadUris(propertyId, "rooms/" + safeFolder, room.getKey() + " photos",
+                room.getValue(), 0, new ArrayList<>(), urls -> {
             result.put(room.getKey(), urls);
             uploadRoom(propertyId, rooms, index + 1, result, callback);
         });
@@ -342,6 +391,12 @@ public class AddPropertyActivity extends AppCompatActivity {
         publishButton.setEnabled(true);
         publishButton.setText("Publish home");
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (pendingPropertyId != null) outState.putString(STATE_PENDING_PROPERTY_ID, pendingPropertyId);
+        super.onSaveInstanceState(outState);
     }
 
 }

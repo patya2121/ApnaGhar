@@ -37,6 +37,21 @@ service cloud.firestore {
       allow read, create, update: if signedInAs(userId);
       allow delete: if false;
 
+      // The owner writes a separate, limited contact card only in the same
+      // batch that approves this explorer's request. Only that explorer can read it.
+      match /contact_shares/{shareId} {
+        allow read: if request.auth != null
+                    && resource.data.explorerId == request.auth.uid;
+        allow create, update: if signedInAs(userId)
+                    && request.resource.data.ownerId == userId
+                    && request.resource.data.propertyId + "_" + request.resource.data.explorerId == shareId
+                    && existsAfter(/databases/$(database)/documents/contact_requests/$(shareId))
+                    && getAfter(/databases/$(database)/documents/contact_requests/$(shareId)).data.propertyOwnerId == userId
+                    && getAfter(/databases/$(database)/documents/contact_requests/$(shareId)).data.explorerId == request.resource.data.explorerId
+                    && getAfter(/databases/$(database)/documents/contact_requests/$(shareId)).data.status == "approved";
+        allow delete: if signedInAs(userId);
+      }
+
       match /favorites/{favoriteId} {
         allow read, create, update, delete: if signedInAs(userId);
       }
@@ -49,6 +64,36 @@ service cloud.firestore {
         allow create: if request.auth != null
                       && request.resource.data.senderId == request.auth.uid;
       }
+    }
+
+    match /contact_requests/{requestId} {
+      // Both parties can see only requests that name them.
+      allow read: if request.auth != null
+                  && (resource.data.explorerId == request.auth.uid
+                      || resource.data.propertyOwnerId == request.auth.uid);
+      allow create: if request.auth != null
+                    && request.resource.data.explorerId == request.auth.uid
+                    && request.resource.data.propertyOwnerId != request.auth.uid
+                    && request.resource.data.status == "pending"
+                    && request.resource.data.propertyId is string
+                    && request.resource.data.propertyId + "_" + request.auth.uid == requestId
+                    && exists(/databases/$(database)/documents/properties/$(request.resource.data.propertyId))
+                    && get(/databases/$(database)/documents/properties/$(request.resource.data.propertyId)).data.ownerId == request.resource.data.propertyOwnerId;
+      allow update: if request.auth != null
+                    && ((resource.data.propertyOwnerId == request.auth.uid
+                         && resource.data.status == "pending"
+                         && request.resource.data.status in ["approved", "declined"]
+                         && (request.resource.data.status == "declined"
+                             || (existsAfter(/databases/$(database)/documents/users/$(resource.data.propertyOwnerId)/contact_shares/$(requestId))
+                                 && getAfter(/databases/$(database)/documents/users/$(resource.data.propertyOwnerId)/contact_shares/$(requestId)).data.explorerId == resource.data.explorerId))
+                         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "respondedAt"]))
+                        || (resource.data.explorerId == request.auth.uid
+                            && resource.data.status == "declined"
+                            && request.resource.data.status == "pending"
+                            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "createdAt", "updatedAt", "respondedAt"])));
+      allow delete: if request.auth != null
+                    && (resource.data.propertyOwnerId == request.auth.uid
+                        || resource.data.explorerId == request.auth.uid);
     }
 
     match /categories/{categoryId} {

@@ -63,6 +63,7 @@ dependencies {
     // Add the Firebase, Maps, and Glide libraries
     implementation(libs.firebase.auth)
     implementation(libs.firebase.firestore)
+    implementation(libs.firebase.messaging)
     implementation(libs.play.services.maps)
     implementation(libs.glide)
     implementation("androidx.exifinterface:exifinterface:1.3.7")

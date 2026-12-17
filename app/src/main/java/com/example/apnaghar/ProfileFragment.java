@@ -18,8 +18,10 @@ public class ProfileFragment extends Fragment {
 
     private TextView textViewUserName;
     private TextView textViewUserEmail;
+    private TextView textViewPhoneStatus;
     private Button buttonSignOut;
     private Button buttonEditProfile;
+    private Button buttonVerifyPhone;
     private FirebaseAuth auth;
 
     public ProfileFragment() {
@@ -33,8 +35,10 @@ public class ProfileFragment extends Fragment {
         auth = FirebaseAuth.getInstance();
         textViewUserName = view.findViewById(R.id.textViewUserName);
         textViewUserEmail = view.findViewById(R.id.textViewUserEmail);
+        textViewPhoneStatus = view.findViewById(R.id.textViewPhoneStatus);
         buttonSignOut = view.findViewById(R.id.buttonSignOut);
         buttonEditProfile = view.findViewById(R.id.buttonEditProfile);
+        buttonVerifyPhone = view.findViewById(R.id.buttonVerifyPhone);
 
         updateUI(auth.getCurrentUser());
         buttonSignOut.setOnClickListener(v -> {
@@ -45,6 +49,11 @@ public class ProfileFragment extends Fragment {
         });
         buttonEditProfile.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), EditProfileActivity.class)));
+        buttonVerifyPhone.setOnClickListener(v -> {
+            Intent intent = new Intent(requireContext(), PhoneLoginActivity.class);
+            intent.putExtra(PhoneLoginActivity.EXTRA_LINK_PHONE_TO_CURRENT_USER, true);
+            startActivity(intent);
+        });
         return view;
     }
 
@@ -59,6 +68,8 @@ public class ProfileFragment extends Fragment {
             textViewUserName.setText("Sign in to view your profile");
             textViewUserEmail.setText("");
             buttonEditProfile.setEnabled(false);
+            textViewPhoneStatus.setText("Sign in to verify a phone number.");
+            buttonVerifyPhone.setVisibility(View.GONE);
             return;
         }
         String name = user.getDisplayName();
@@ -66,5 +77,11 @@ public class ProfileFragment extends Fragment {
         String email = user.getEmail();
         textViewUserEmail.setText(email == null || email.trim().isEmpty()
                 ? "Email not available" : email.trim());
+        String phone = user.getPhoneNumber();
+        boolean verified = phone != null && !phone.trim().isEmpty();
+        textViewPhoneStatus.setText(verified ? "Verified phone: " + phone
+                : "Phone not verified. You can browse properties, but must verify your phone to publish.");
+        buttonVerifyPhone.setVisibility(verified ? View.GONE : View.VISIBLE);
+        buttonVerifyPhone.setText("Verify phone number");
     }
 }

@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="20dp"
-            android:text="Enter your contact details and verify both your phone and email with OTPs."
+            android:text="Create your account to explore homes. Verify your phone later from your profile before publishing a property."
             android:textColor="@color/text_secondary"
             android:textSize="15sp" />
 
@@ -72,7 +72,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="Mobile number (include country code)">
+            android:hint="Mobile number (optional; verify later to publish)">
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/editTextPhone"
                 android:layout_width="match_parent"
@@ -115,63 +115,11 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonSendPhoneCode"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginTop="20dp"
-            android:text="Send phone OTP"
-            app:cornerRadius="14dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/buttonSendEmailCode"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginTop="10dp"
-            android:text="Send email OTP"
-            app:cornerRadius="14dp" />
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutPhoneCode"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="6-digit SMS code"
-            android:visibility="gone">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/editTextPhoneCode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:autofillHints="smsOTPCode"
-                android:inputType="number"
-                android:maxLength="6"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/layoutEmailCode"
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:hint="6-digit email code"
-            android:visibility="gone">
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/editTextEmailCode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="number"
-                android:maxLength="8"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/buttonCompleteRegistration"
             android:layout_width="match_parent"
             android:layout_height="54dp"
-            android:layout_marginTop="12dp"
-            android:text="Verify both codes and create account"
-            android:visibility="gone"
+            android:layout_marginTop="20dp"
+            android:text="Create account"
             app:cornerRadius="14dp" />
 
         <TextView

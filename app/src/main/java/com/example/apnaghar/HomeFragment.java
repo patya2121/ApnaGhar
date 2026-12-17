@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.gms.tasks.Task;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -125,8 +126,22 @@ public class HomeFragment extends Fragment {
             }
         });
 
-        buttonAddProperty.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), AddPropertyActivity.class)));
+        buttonAddProperty.setOnClickListener(v -> {
+            com.google.firebase.auth.FirebaseUser user = auth.getCurrentUser();
+            if (user == null || TextUtils.isEmpty(user.getPhoneNumber())) {
+                new AlertDialog.Builder(requireContext())
+                        .setTitle("Verify your phone to publish")
+                        .setMessage("You can browse all properties now. Verify your mobile number in Profile before publishing a property.")
+                        .setNegativeButton("Not now", null)
+                        .setPositiveButton("Go to Profile", (dialog, which) -> {
+                            BottomNavigationView navigation = requireActivity().findViewById(R.id.bottom_navigation_view);
+                            if (navigation != null) navigation.setSelectedItemId(R.id.nav_profile);
+                        })
+                        .show();
+                return;
+            }
+            startActivity(new Intent(requireContext(), AddPropertyActivity.class));
+        });
         fabFilter.setOnClickListener(v -> showFilterDialog());
 
         renderProperties();

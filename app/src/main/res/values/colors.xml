@@ -5,9 +5,9 @@
     <color name="brand_primary">#216B4B</color>
     <color name="on_brand_primary">#FFFFFFFF</color>
     <color name="brand_primary_dark">#174B35</color>
-    <color name="brand_soft">#E7F2EB</color>
-    <color name="brand_accent">#D69C3A</color>
-    <color name="background">#F5F7F4</color>
+    <color name="brand_soft">#EAF4EE</color>
+    <color name="brand_accent">#2F8B61</color>
+    <color name="background">#F6F8F6</color>
     <color name="surface">#FFFFFF</color>
     <color name="text_primary">#18251D</color>
     <color name="text_secondary">#65736A</color>

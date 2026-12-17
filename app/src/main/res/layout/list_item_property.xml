@@ -8,8 +8,8 @@
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="@color/surface"
-    app:cardCornerRadius="20dp"
-    app:cardElevation="4dp"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="2dp"
     app:cardUseCompatPadding="true">
 
     <RelativeLayout
@@ -19,7 +19,7 @@
         <ImageView
             android:id="@+id/imageViewProperty"
             android:layout_width="match_parent"
-            android:layout_height="204dp"
+            android:layout_height="220dp"
             android:contentDescription="Property photo"
             android:scaleType="centerCrop"
             android:src="@drawable/ic_image_placeholder" />
@@ -29,10 +29,10 @@
             android:layout_height="wrap_content"
             android:layout_below="@id/imageViewProperty"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-                android:paddingTop="15dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="16dp">
+            android:paddingStart="18dp"
+            android:paddingTop="16dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="18dp">
 
             <TextView
                 android:id="@+id/textViewPropertyName"

@@ -13,6 +13,7 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+app/source-backups/
 *.aab
 *.apk
 output-metadata.json

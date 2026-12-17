@@ -11,6 +11,9 @@ public class Property {
     private String price;
     private String imageUrl;
     private String type;
+    private String address;
+    private Integer bedrooms;
+    private long createdAt;
 
     public Property() {
         // Required empty constructor for Firestore.
@@ -34,6 +37,15 @@ public class Property {
         property.setPrice(asString(document.get("price")));
         property.setImageUrl(asString(document.get("imageUrl")));
         property.setType(asString(document.get("type")));
+        property.setAddress(asString(document.get("address")));
+        Object bedrooms = document.get("bedrooms");
+        if (bedrooms instanceof Number) property.setBedrooms(((Number) bedrooms).intValue());
+        else if (bedrooms != null) {
+            try { property.setBedrooms(Integer.parseInt(String.valueOf(bedrooms))); }
+            catch (NumberFormatException ignored) { property.setBedrooms(null); }
+        }
+        Object createdAt = document.get("createdAt");
+        if (createdAt instanceof Number) property.setCreatedAt(((Number) createdAt).longValue());
         return property;
     }
 
@@ -93,4 +105,16 @@ public class Property {
     public void setType(String type) {
         this.type = type;
     }
+
+    public String getAddress() { return address; }
+
+    public void setAddress(String address) { this.address = address; }
+
+    public Integer getBedrooms() { return bedrooms; }
+
+    public void setBedrooms(Integer bedrooms) { this.bedrooms = bedrooms; }
+
+    public long getCreatedAt() { return createdAt; }
+
+    public void setCreatedAt(long createdAt) { this.createdAt = createdAt; }
 }

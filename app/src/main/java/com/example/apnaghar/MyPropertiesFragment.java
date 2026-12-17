@@ -6,6 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -18,16 +19,24 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MyPropertiesFragment extends Fragment {
     private FirebaseFirestore firestore;
     private RecyclerView recyclerView;
     private TextView statusText;
+    private Button contactRequestsButton;
     private MyPropertyAdapter adapter;
+    private ListenerRegistration requestsListener;
+    private final List<DocumentSnapshot> pendingRequests = new ArrayList<>();
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container,
@@ -38,9 +47,11 @@ public class MyPropertiesFragment extends Fragment {
         firestore = FirebaseFirestore.getInstance();
         recyclerView = view.findViewById(R.id.recyclerMyProperties);
         statusText = view.findViewById(R.id.textMyPropertiesStatus);
+        contactRequestsButton = view.findViewById(R.id.buttonContactRequests);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new MyPropertyAdapter(new ArrayList<>(), this::editProperty, this::confirmDelete);
         recyclerView.setAdapter(adapter);
+        contactRequestsButton.setOnClickListener(v -> showPendingRequests());
         loadProperties();
         return view;
     }
@@ -48,7 +59,120 @@ public class MyPropertiesFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (isAdded() && firestore != null) loadProperties();
+        if (isAdded() && firestore != null) {
+            loadProperties();
+            listenForContactRequests();
+        }
+    }
+
+    @Override
+    public void onStop() {
+        if (requestsListener != null) {
+            requestsListener.remove();
+            requestsListener = null;
+        }
+        super.onStop();
+    }
+
+    private void listenForContactRequests() {
+        FirebaseUser user = FirebaseAuth.getInstance().getCurrentUser();
+        if (user == null || firestore == null) return;
+        if (requestsListener != null) requestsListener.remove();
+        requestsListener = firestore.collection("contact_requests")
+                .whereEqualTo("propertyOwnerId", user.getUid())
+                .whereEqualTo("status", "pending")
+                .addSnapshotListener((snapshot, error) -> {
+                    if (!isAdded()) return;
+                    if (error != null || snapshot == null) {
+                        contactRequestsButton.setVisibility(View.GONE);
+                        return;
+                    }
+                    pendingRequests.clear();
+                    pendingRequests.addAll(snapshot.getDocuments());
+                    contactRequestsButton.setVisibility(pendingRequests.isEmpty() ? View.GONE : View.VISIBLE);
+                    contactRequestsButton.setText("Contact requests (" + pendingRequests.size() + ") · Review");
+                });
+    }
+
+    private void showPendingRequests() {
+        if (pendingRequests.isEmpty()) return;
+        String[] labels = new String[pendingRequests.size()];
+        for (int i = 0; i < pendingRequests.size(); i++) {
+            DocumentSnapshot request = pendingRequests.get(i);
+            String name = request.getString("explorerName");
+            String title = request.getString("propertyTitle");
+            labels[i] = (name == null || name.trim().isEmpty() ? "An explorer" : name)
+                    + " · " + (title == null ? "your property" : title);
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Property contact requests")
+                .setItems(labels, (dialog, which) -> showRequestDecision(pendingRequests.get(which)))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showRequestDecision(DocumentSnapshot request) {
+        String explorer = request.getString("explorerName");
+        String propertyTitle = request.getString("propertyTitle");
+        new AlertDialog.Builder(requireContext())
+                .setTitle("Share your contact details?")
+                .setMessage((explorer == null ? "An explorer" : explorer) + " wants to contact you about “"
+                        + (propertyTitle == null ? "your property" : propertyTitle)
+                        + "”. Approving shares your name, email, and mobile number with this explorer.")
+                .setNeutralButton("Later", null)
+                .setNegativeButton("Decline", (dialog, which) -> declineRequest(request))
+                .setPositiveButton("Approve", (dialog, which) -> approveRequest(request))
+                .show();
+    }
+
+    private void declineRequest(DocumentSnapshot request) {
+        request.getReference().update("status", "declined", "respondedAt", System.currentTimeMillis())
+                .addOnFailureListener(error -> {
+                    if (isAdded()) Toast.makeText(requireContext(), "Could not decline this request. Try again.",
+                            Toast.LENGTH_LONG).show();
+                });
+    }
+
+    private void approveRequest(DocumentSnapshot request) {
+        FirebaseUser owner = FirebaseAuth.getInstance().getCurrentUser();
+        if (owner == null || !owner.getUid().equals(request.getString("propertyOwnerId"))) return;
+        firestore.collection("users").document(owner.getUid()).get()
+                .addOnSuccessListener(profile -> {
+                    if (!isAdded()) return;
+                    String name = profile.getString("name");
+                    if (name == null || name.trim().isEmpty()) name = owner.getDisplayName();
+                    String email = profile.getString("email");
+                    if (email == null || email.trim().isEmpty()) email = owner.getEmail();
+                    // Use Firebase's verified phone claim, not a number the user merely typed into the profile.
+                    String phone = owner.getPhoneNumber();
+
+                    Map<String, Object> sharedContact = new HashMap<>();
+                    sharedContact.put("ownerId", owner.getUid());
+                    sharedContact.put("explorerId", request.getString("explorerId"));
+                    sharedContact.put("propertyId", request.getString("propertyId"));
+                    sharedContact.put("name", name == null ? "" : name);
+                    sharedContact.put("email", email == null ? "" : email);
+                    sharedContact.put("mobile", phone == null ? "" : phone);
+                    sharedContact.put("sharedAt", System.currentTimeMillis());
+
+                    WriteBatch batch = firestore.batch();
+                    batch.update(request.getReference(), "status", "approved",
+                            "respondedAt", System.currentTimeMillis());
+                    batch.set(firestore.collection("users").document(owner.getUid())
+                            .collection("contact_shares").document(request.getId()), sharedContact);
+                    batch.commit().addOnSuccessListener(unused -> {
+                        if (isAdded()) Toast.makeText(requireContext(),
+                                "Contact details shared with the explorer.", Toast.LENGTH_LONG).show();
+                    }).addOnFailureListener(error -> {
+                        if (isAdded()) Toast.makeText(requireContext(),
+                                "Could not approve this request. Check that the latest Firestore rules are published.",
+                                Toast.LENGTH_LONG).show();
+                    });
+                })
+                .addOnFailureListener(error -> {
+                    if (isAdded()) Toast.makeText(requireContext(), "Could not load your profile details.",
+                            Toast.LENGTH_LONG).show();
+                });
     }
 
     private void loadProperties() {
